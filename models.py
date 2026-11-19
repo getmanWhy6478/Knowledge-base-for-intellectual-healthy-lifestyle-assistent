@@ -1,8 +1,9 @@
-from pydantic import BaseModel, Field, field_validator, ConfigDict
-from typing import List, Optional, Dict, Literal
+import re
 from datetime import date
 from enum import Enum
-import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Domain(str, Enum):  # ✅ Наследуемся от str И Enum
@@ -101,7 +102,7 @@ class RelationType(str, Enum):
 class RelatedDocument(BaseModel):
     id: str = Field(..., description="ID связанного документа, например 'NUT-PROD-012'")
     relation_type: RelationType = Field(default=RelationType.RELATES_TO)
-    title: Optional[str] = Field(None, description="Название документа (для отображения)")
+    title: str | None = Field(None, description="Название документа (для отображения)")
 
     @field_validator('id')
     @classmethod
@@ -115,40 +116,40 @@ class RelatedDocument(BaseModel):
 
 
 class KnowledgeContent(BaseModel):
-    definition: Optional[str] = Field(None, description="Определение", max_length=500)
+    definition: str | None = Field(None, description="Определение", max_length=500)
     description: str = Field(..., description="Описание", min_length=1)
-    related_topics: Optional[List[str]] = Field(
+    related_topics: list[str] | None = Field(
         None,
         description="Связанные темы"
     )
 
-    context: Optional[str] = Field(None, description="Контекст применения")
-    key_properties: Optional[Dict[str, str]] = Field(None, description="Ключевые свойства")
-    benefits: Optional[List[str]] = Field(None, description="Список преимуществ/пользы")
-    risks: Optional[List[str]] = Field(None, description="Риски и ограничения")
-    recommendations: Optional[List[str]] = Field(None, description="Практические рекомендации")
-    visit: Optional[str] = Field(None, description="Когда требуется внимание специалиста")
-    warning: Optional[str] = Field(None, description="Важное предупреждение")
+    context: str | None = Field(None, description="Контекст применения")
+    key_properties: dict[str, str] | None = Field(None, description="Ключевые свойства")
+    benefits: list[str] | None = Field(None, description="Список преимуществ/пользы")
+    risks: list[str] | None = Field(None, description="Риски и ограничения")
+    recommendations: list[str] | None = Field(None, description="Практические рекомендации")
+    visit: str | None = Field(None, description="Когда требуется внимание специалиста")
+    warning: str | None = Field(None, description="Важное предупреждение")
 
-    rule_statement: Optional[str] = Field(None, description="Формулировка правила")
-    essence: Optional[str] = Field(None, description="Суть рекомендации")
-    practical_application: Optional[str] = Field(None, description="Практическое применение")
-    applicability: Optional[str] = Field(None, description="Условия применимости")
-    justification: Optional[str] = Field(None, description="Обоснование / механизм действия")
-    exceptions: Optional[List[str]] = Field(None, description="Исключения и противопоказания")
+    rule_statement: str | None = Field(None, description="Формулировка правила")
+    essence: str | None = Field(None, description="Суть рекомендации")
+    practical_application: str | None = Field(None, description="Практическое применение")
+    applicability: str | None = Field(None, description="Условия применимости")
+    justification: str | None = Field(None, description="Обоснование / механизм действия")
+    exceptions: list[str] | None = Field(None, description="Исключения и противопоказания")
 
     # Для фактов/мифов
-    type: Optional[Literal["Факт", "Миф", "Частично верно"]] = Field(None, description="Тип")
-    verdict:  Optional[str] = Field(None, description="Вердикт для факта/мифа")
-    analysis: Optional[str] = Field(None, description="Подробный разбор утверждения")
-    correct_formulation: Optional[str] = Field(None, description="Корректная формулировка (для мифов)")
+    type: Literal["Факт", "Миф", "Частично верно"] | None = Field(None, description="Тип")
+    verdict:  str | None = Field(None, description="Вердикт для факта/мифа")
+    analysis: str | None = Field(None, description="Подробный разбор утверждения")
+    correct_formulation: str | None = Field(None, description="Корректная формулировка (для мифов)")
 
     # Для глоссария
-    synonyms: Optional[List[str]] = Field(None, description="Синонимы термина")
-    usage_context: Optional[str] = Field(None, description="Контекст использования термина")
-    usage_examples: Optional[List[str]] = Field(None, description="Примеры употребления")
+    synonyms: list[str] | None = Field(None, description="Синонимы термина")
+    usage_context: str | None = Field(None, description="Контекст использования термина")
+    usage_examples: list[str] | None = Field(None, description="Примеры употребления")
 
-    extra_sections: Optional[Dict[str, str]] = Field(
+    extra_sections: dict[str, str] | None = Field(
         None,
         description="Дополнительные разделы карточки (заголовок → Markdown-текст)",
     )
@@ -169,18 +170,18 @@ class KnowledgeCard(BaseModel):
 
     category: Category = Field(..., description="Тип единицы знаний")
 
-    tags: List[str] = Field(
+    tags: list[str] = Field(
         default_factory=list,
         description="Теги из таксономии (тема, аудитория, тип действия, приоритет)",
         max_length=30
     )
 
-    related: List[RelatedDocument] = Field(
+    related: list[RelatedDocument] = Field(
         default_factory=list,
         description="Перекрёстные ссылки на другие документы"
     )
 
-    audience: List[Audience] = Field(
+    audience: list[Audience] = Field(
         default_factory=lambda: [Audience.GENERAL],
         description="Целевые аудитории"
     )
@@ -190,7 +191,7 @@ class KnowledgeCard(BaseModel):
         description="Уровень научной доказательности"
     )
 
-    sources: List[str] = Field(
+    sources: list[str] = Field(
         ...,
         description="Список источников (ссылки или библиографические описания)",
         min_length=1  # ✅ Pydantic v2
@@ -208,9 +209,9 @@ class KnowledgeCard(BaseModel):
 
     content: KnowledgeContent = Field(..., description="Основное содержимое карточки")
 
-    file_path: Optional[str] = Field(None, description="Путь к файлу .md в хранилище")
+    file_path: str | None = Field(None, description="Путь к файлу .md в хранилище")
 
-    semantic_embedding: Optional[List[float]] = Field(None, description="Векторное представление для поиска")
+    semantic_embedding: list[float] | None = Field(None, description="Векторное представление для поиска")
 
     @field_validator('id')
     @classmethod
@@ -235,7 +236,7 @@ class KnowledgeCard(BaseModel):
 
     @field_validator('tags')
     @classmethod
-    def validate_tags(cls, tags: List[str]) -> List[str]:
+    def validate_tags(cls, tags: list[str]) -> list[str]:
         if not tags:
             return tags
 
@@ -254,7 +255,7 @@ class KnowledgeCard(BaseModel):
 
     @field_validator('sources')
     @classmethod
-    def validate_sources(cls, sources: List[str]) -> List[str]:
+    def validate_sources(cls, sources: list[str]) -> list[str]:
         if not sources:
             raise ValueError("Поле sources должно содержать хотя бы один источник")
         return [s.strip() for s in sources if s.strip()]
@@ -300,7 +301,6 @@ class KnowledgeCard(BaseModel):
             "хроническ", "лекарств", "диагноз", "лечени"
         ]
 
-        # ✅ Правильная обработка Optional[List[str]]
         risks_text = " ".join(self.content.risks) if self.content.risks else ""
         exceptions_text = " ".join(self.content.exceptions) if self.content.exceptions else ""
         description_text = self.content.description or ""
@@ -316,17 +316,17 @@ class KnowledgeCard(BaseModel):
 class SearchQuery(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
     query: str = Field(..., min_length=2, max_length=500, description="Текст запроса")
-    domain_filter: Optional[List[Domain]] = Field(None, description="Фильтр по предметным областям")
-    category_filter: Optional[List[Category]] = Field(None, description="Фильтр по типам карточек")
-    audience_filter: Optional[List[Audience]] = Field(None, description="Фильтр по целевой аудитории")
-    min_evidence: Optional[EvidenceLevel] = Field(None, description="Минимальный уровень доказательности")
+    domain_filter: list[Domain] | None = Field(None, description="Фильтр по предметным областям")
+    category_filter: list[Category] | None = Field(None, description="Фильтр по типам карточек")
+    audience_filter: list[Audience] | None = Field(None, description="Фильтр по целевой аудитории")
+    min_evidence: EvidenceLevel | None = Field(None, description="Минимальный уровень доказательности")
     top_k: int = Field(default=10, ge=1, le=20, description="Количество результатов")
 
 
 class SearchResult(BaseModel):
     card: KnowledgeCard
     score: float = Field(..., ge=0.0, le=1.0, description="Оценка релевантности (косинусное сходство)")
-    match_highlights: Optional[Dict[str, List[str]]] = Field(
+    match_highlights: dict[str, list[str]] | None = Field(
         None, description="Подсвеченные совпадения: {поле: [фрагменты]}"
     )
 
@@ -335,17 +335,23 @@ class SafetyWarning(BaseModel):
     is_critical: bool
     message: str
     action_recommended: Literal["consult_doctor", "emergency", "caution", "none"]
-    triggered_by: Optional[List[str]] = None  # Какие триггеры сработали
+    triggered_by: list[str] | None = None  # Какие триггеры сработали
 
 
 class APIResponse(BaseModel):
     success: bool
-    data: Optional[List[SearchResult]] = Field(None, alias="results")
-    warning: Optional[SafetyWarning] = None
+    data: list[SearchResult] | None = Field(None, alias="results")
+    warning: SafetyWarning | None = None
     message: str = ""
     disclaimer: str = Field(
         default="Информация носит ознакомительный характер и не заменяет консультацию врача. "
                 "При наличии симптомов обратитесь к специалисту."
     )
-    meta: Optional[Dict] = Field(None, description="Пагинация, статистика и пр.")
+    meta: dict | None = Field(None, description="Пагинация, статистика и пр.")
     model_config = ConfigDict(populate_by_name=True)
+
+class AgentChatRequest(BaseModel):
+    """Специальный запрос для агентного чата с поддержкой истории"""
+    query: str = Field(..., min_length=2, max_length=500, description="Текст запроса")
+    history: list[dict] | None = Field(default=None, description="История диалога (список сообщений)")
+    top_k: int = Field(default=5, ge=1, le=20, description="Количество источников для поиска")

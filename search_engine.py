@@ -1,14 +1,11 @@
 
+
 import numpy as np
-from typing import List, Optional, Dict
+from loader import load_knowledge_base
+from models import EvidenceLevel, KnowledgeCard, SearchQuery, SearchResult
+from query_validator import create_validator_from_cards
 from sentence_transformers import SentenceTransformer
 
-from models import (
-    KnowledgeCard, SearchQuery, SearchResult,
-    EvidenceLevel
-)
-from loader import load_knowledge_base
-from query_validator import create_validator_from_cards
 
 class SearchEngine:
 
@@ -19,8 +16,8 @@ class SearchEngine:
         load_on_init: bool = True
     ):
         self.model = SentenceTransformer(model_name)
-        self.cards: List[KnowledgeCard] = []
-        self.embeddings: Optional[np.ndarray] = None
+        self.cards: list[KnowledgeCard] = []
+        self.embeddings: np.ndarray | None = None
         self.validator = None
 
         if load_on_init:
@@ -41,7 +38,7 @@ class SearchEngine:
 
         print(f"Индексировано {len(self.cards)} карточек. Векторы: {self.embeddings.shape}")
 
-    def search(self, query: SearchQuery, min_score: float = 0.3) -> List[SearchResult]:
+    def search(self, query: SearchQuery, min_score: float = 0.3) -> list[SearchResult]:
         if not self.cards or self.embeddings is None:
             return []
         if self.validator:
@@ -115,9 +112,9 @@ class SearchEngine:
                 return False
         return True
 
-    def _extract_highlights(self, card: KnowledgeCard, query: str) -> Optional[Dict[str, List[str]]]:
+    def _extract_highlights(self, card: KnowledgeCard, query: str) -> dict[str, list[str]] | None:
         import re
-        query_words = set(re.findall(r'[а-яa-z]{3,}', query.lower(), re.I))
+        query_words = set(re.findall(r'[а-яa-z]{3,}', query.lower(), re.IGNORECASE))
         if not query_words:
             return None
 
@@ -147,7 +144,7 @@ class SearchEngine:
 
         return highlights if highlights else None
 
-    def get_card_by_id(self, card_id: str) -> Optional[KnowledgeCard]:
+    def get_card_by_id(self, card_id: str) -> KnowledgeCard | None:
         for card in self.cards:
             if card.id.upper() == card_id.upper():
                 return card

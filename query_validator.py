@@ -1,6 +1,5 @@
 
 import re
-from typing import List, Tuple, Optional
 
 MIN_QUERY_LENGTH = 2
 
@@ -36,11 +35,11 @@ SEMANTIC_THRESHOLD = 0.25
 
 class QueryValidator:
 
-    def __init__(self, known_topics: Optional[List[str]] = None):
+    def __init__(self, known_topics: list[str] | None = None):
 
         self.known_topics = known_topics or []
 
-    def validate(self, query: str) -> Tuple[bool, Optional[str], List[str]]:
+    def validate(self, query: str) -> tuple[bool, str | None, list[str]]:
 
         is_valid, message, suggestions = self._check_basic(query)
         if not is_valid:
@@ -52,7 +51,7 @@ class QueryValidator:
 
         return True, None, []
 
-    def _check_basic(self, query: str) -> Tuple[bool, Optional[str], List[str]]:
+    def _check_basic(self, query: str) -> tuple[bool, str | None, list[str]]:
         query_stripped = query.strip()
 
         if not query_stripped:
@@ -77,7 +76,7 @@ class QueryValidator:
 
         return True, None, []
 
-    def _check_lexical(self, query: str) -> Tuple[bool, Optional[str], List[str]]:
+    def _check_lexical(self, query: str) -> tuple[bool, str | None, list[str]]:
         query_lower = query.lower()
         words = re.findall(r'[а-яёa-z]{3,}', query_lower)  # Слова от 3 букв
 
@@ -97,7 +96,7 @@ class QueryValidator:
 
         return True, None, []
 
-    def _check_semantic(self, query: str, model) -> Tuple[bool, Optional[str], List[str]]:
+    def _check_semantic(self, query: str, model) -> tuple[bool, str | None, list[str]]:
         if not self.known_topics or not model:
             return True, None, []
 
@@ -115,11 +114,11 @@ class QueryValidator:
 
         if max_similarity < SEMANTIC_THRESHOLD:
             suggestions = self._get_closest_topics(query, self.known_topics, model, top_k=3)
-            return False, f"Запрос не соответствует темам базы знаний", suggestions
+            return False, "Запрос не соответствует темам базы знаний", suggestions
 
         return True, None, []
 
-    def _get_topic_suggestions(self, query: str) -> List[str]:
+    def _get_topic_suggestions(self, query: str) -> list[str]:
         suggestions = []
         query_lower = query.lower()
 
@@ -147,7 +146,7 @@ class QueryValidator:
 
         return suggestions[:5]
 
-    def _get_closest_topics(self, query: str, topics: List[str], model, top_k: int = 3) -> List[str]:
+    def _get_closest_topics(self, query: str, topics: list[str], model, top_k: int = 3) -> list[str]:
         import numpy as np
 
         query_embedding = model.encode([query])[0]

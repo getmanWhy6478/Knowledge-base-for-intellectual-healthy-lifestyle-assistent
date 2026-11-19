@@ -1,14 +1,16 @@
 
 import re
-import yaml
-from pathlib import Path
-from typing import List, Optional, Dict
 from datetime import date
+from pathlib import Path
 
+import yaml
 from models import (
+    Audience,
+    Category,
+    DocumentStatus,
+    Domain,
+    EvidenceLevel,
     KnowledgeCard,
-    Domain, Category, EvidenceLevel, Audience,
-    DocumentStatus
 )
 
 SECTION_MAP = {
@@ -100,7 +102,7 @@ def normalize_meta(meta: dict) -> dict:
 
 def parse_markdown_body(md_text: str) -> dict:
     result = {}
-    extra_sections: Dict[str, str] = {}
+    extra_sections: dict[str, str] = {}
 
     sections = re.split(r'\n#{2,3}\s+', '\n' + md_text)
 
@@ -212,7 +214,7 @@ def _normalize_description_field(result: dict) -> None:
 
 
 
-def parse_list_items(text: str) -> Optional[List[str]]:
+def parse_list_items(text: str) -> list[str] | None:
 
     items = []
     for line in text.split('\n'):
@@ -240,7 +242,7 @@ def parse_list_items(text: str) -> Optional[List[str]]:
     return [block] if block else None
 
 
-def parse_key_value_list(text: str) -> Optional[Dict[str, str]]:
+def parse_key_value_list(text: str) -> dict[str, str] | None:
     result = {}
     for line in text.split('\n'):
         line = line.strip()
@@ -253,7 +255,7 @@ def parse_key_value_list(text: str) -> Optional[Dict[str, str]]:
             if key and value:
                 result[key] = value
     return result if result else None
-def parse_related_topics(text: str) -> Optional[List[str]]:
+def parse_related_topics(text: str) -> list[str] | None:
     items = []
     for line in text.split('\n'):
         line = line.strip()
@@ -302,7 +304,7 @@ def build_knowledge_card(file_path: str, meta: dict, content_md: str) -> Knowled
     return KnowledgeCard(**card_data)
 
 
-def load_knowledge_base(directory: str = "knowledge_base") -> List[KnowledgeCard]:
+def load_knowledge_base(directory: str = "knowledge_base") -> list[KnowledgeCard]:
 
     cards = []
     kb_path = Path(directory)

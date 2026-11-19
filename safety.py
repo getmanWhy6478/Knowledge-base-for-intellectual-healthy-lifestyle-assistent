@@ -1,6 +1,6 @@
 
-from typing import List, Optional
-from models import KnowledgeCard, SafetyWarning, APIResponse
+
+from models import APIResponse, KnowledgeCard, SafetyWarning
 
 CRITICAL_SYMPTOMS = [
     "боль в груди", "давящая боль", "сердцебиение", "перебои в сердце",
@@ -122,8 +122,8 @@ def format_safety_footer(card: KnowledgeCard) -> str:
 
 
 def build_api_response(
-        results: List,
-        safety_warning: Optional[SafetyWarning] = None,
+        results: list,
+        safety_warning: SafetyWarning | None = None,
         message: str = ""
 ) -> APIResponse:
 
