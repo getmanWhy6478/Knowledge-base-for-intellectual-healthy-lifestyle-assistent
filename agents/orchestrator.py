@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 from models import APIResponse, SearchResult
 from .llm_client import LLMClient
 from .tools import build_tools
@@ -18,7 +19,13 @@ class AgentOrchestrator:
         self.llm = llm
         self.agent: ReActAgent | None = None
         if llm:
-            self.agent = ReActAgent(llm=llm, tools=self.tools)
+            try:
+                self.agent = ReActAgent(llm=llm, tools=self.tools)
+                print("🤖 [Orchestrator] Агент ReAct успешно создан и готов к работе!")
+            except Exception as e:
+                print(f"⚠️ [Orchestrator] Ошибка создания агента: {e}")
+        else:
+            print("⚠️ [Orchestrator] Объект LLM равен None. Будет использоваться fallback-режим (классический поиск).")
 
     async def chat(
         self,
@@ -27,18 +34,20 @@ class AgentOrchestrator:
     ) -> APIResponse:
         """Главный вход: агентный чат."""
         if not self.agent:
-            # Fallback — классический RAG без агента
             return self._fallback_rag(query)
 
         trace: AgentTrace = await self.agent.run(query, history)
 
-        # Собираем карточки-источники из trace
-        sources_cards = self._collect_source_cards(trace)
+        #Очистка выдуманных источников из текста
+        valid_sources = self._collect_source_ids(trace)
+        cleaned_message = self._sanitize_sources(trace.final_answer, valid_sources)
+        trace.final_answer = cleaned_message
+
+        sources_cards = self._collect_source_cards(valid_sources)
         search_results = [
             SearchResult(card=c, score=1.0) for c in sources_cards
         ]
 
-        # Проверка безопасности итогового ответа
         safety_warning = self.safety_checker(query)
 
         return APIResponse(
@@ -56,32 +65,61 @@ class AgentOrchestrator:
                     }
                     for s in trace.steps
                 ],
-                "sources": trace.sources,
+                "sources": valid_sources,
             },
         )
 
-    def _collect_source_cards(self, trace: AgentTrace) -> list:
-        """Собираем уникальные карточки, упомянутые в источниках."""
+    def _collect_source_ids(self, trace: AgentTrace) -> list[str]:
+        """Собираем уникальные реальные ID из шагов агента."""
         seen = set()
-        cards = []
+        # 1. Берем из явно извлеченных источников
         for card_id in trace.sources:
-            if card_id in seen:
-                continue
+            if self.search_engine.get_card_by_id(card_id):
+                seen.add(card_id)
+
+        # 2. Если не нашли, берем из результатов semantic_search
+        if not seen:
+            for step in trace.steps:
+                if step.tool_name == "semantic_search" and isinstance(step.tool_result, list):
+                    for item in step.tool_result:
+                        cid = item.get("id")
+                        if cid and self.search_engine.get_card_by_id(cid):
+                            seen.add(cid)
+        return list(seen)
+
+    def _sanitize_sources(self, text: str, valid_sources: list[str]) -> str:
+        """
+        Удаляет из текста любые упоминания ID, которых нет в valid_sources.
+        Ловит форматы вроде [NUT-PROD-001], NUT-PROD-001, или даже выдуманные MENTAL-FACT-001.
+        """
+        if not valid_sources:
+            # Если источников нет вообще, удаляем любые похожие на ID строки, чтобы не вводить в заблуждение
+            pattern = r'\[?([A-Z]+-[A-Z_]+-\d{3})\]?'
+            return re.sub(pattern, '', text)
+
+        def replacer(match):
+            full_match = match.group(0)  # например, "[MENTAL-FACT-001]" или "MENTAL-FACT-001"
+            card_id = match.group(1)  # например, "MENTAL-FACT-001"
+
+            if card_id in valid_sources:
+                return full_match  # Оставляем, если ID реальный и запрошен
+            else:
+                return ""  # Удаляем выдуманный ID
+
+        pattern = r'\[?([A-Z]{2,}-[A-Z_]+-\d{3})\]?'
+
+        cleaned_text = re.sub(pattern, replacer, text)
+
+        cleaned_text = re.sub(r'Источники:\s*\n\s*', 'Источники: не найдены в базе.\n', cleaned_text)
+        return cleaned_text.strip()
+
+    def _collect_source_cards(self, valid_ids: list[str]) -> list:
+        """Возвращает объекты карточек по списку ID."""
+        cards = []
+        for card_id in valid_ids:
             card = self.search_engine.get_card_by_id(card_id)
             if card:
                 cards.append(card)
-                seen.add(card_id)
-        # Если источников нет — возьмём результаты semantic_search из trace
-        if not cards:
-            for step in trace.steps:
-                if step.tool_name == "semantic_search" and isinstance(step.tool_result, list):
-                    for item in step.tool_result[:5]:
-                        cid = item.get("id")
-                        if cid and cid not in seen:
-                            c = self.search_engine.get_card_by_id(cid)
-                            if c:
-                                cards.append(c)
-                                seen.add(cid)
         return cards
 
     def _fallback_rag(self, query: str) -> APIResponse:

@@ -126,7 +126,6 @@ class LLMClient:
         )
 
     def health_check(self) -> dict:
-        """Проверить доступность модели."""
         try:
             resp = self.client.models.list()
             models = [m.id for m in resp.data]

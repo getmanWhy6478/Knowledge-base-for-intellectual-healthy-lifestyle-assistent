@@ -15,7 +15,6 @@ class Domain(str, Enum):  # ✅ Наследуемся от str И Enum
 
 
 class Category(str, Enum):
-    """Типы единиц знаний"""
     # Глоссарий и онтология
     GLOSSARY = "glossary"
     ONTOLOGY = "ontology"
@@ -66,7 +65,6 @@ class DocumentStatus(str, Enum):
 
 
 class Audience(str, Enum):
-    """Целевые аудитории"""
     GENERAL = "general"
     CHILDREN = "children"
     TEENAGERS = "teenagers"

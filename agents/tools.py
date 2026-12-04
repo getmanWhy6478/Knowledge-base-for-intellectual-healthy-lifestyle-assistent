@@ -43,7 +43,7 @@ class ToolRegistry:
             for t in self._tools.values()
         ]
 
-    async def execute(self, name: str, arguments: dict) -> dict:
+    def execute(self, name: str, arguments: dict) -> dict:
         tool = self._tools.get(name)
         if not tool:
             return {"error": f"Неизвестный инструмент: {name}"}

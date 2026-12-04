@@ -1,22 +1,18 @@
 import os
+from dotenv import load_dotenv
+load_dotenv()
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-
-from dotenv import load_dotenv
-
-load_dotenv()
-
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from agents.llm_client import LLMClient
-from agents.orchestrator import AgentOrchestrator
+
 from models import APIResponse, SearchQuery, AgentChatRequest
 from safety import (
     build_api_response,
@@ -26,39 +22,49 @@ from safety import (
 )
 from search_engine import SearchEngine
 
-search_engine: SearchEngine
-orchestrator: AgentOrchestrator
+from agents.llm_client import LLMClient
+from agents.orchestrator import AgentOrchestrator
+
+search_engine: SearchEngine | None = None
+orchestrator: AgentOrchestrator | None = None
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
     global search_engine, orchestrator
+
     print("🔄 Инициализация поискового движка...")
-    search_engine = SearchEngine(kb_path="knowledge_base")
+    try:
+        search_engine = SearchEngine(kb_path="knowledge_base")
+        print("✅ Поисковый движок готов!")
+    except Exception as e:
+        print(f"❌ Ошибка инициализации поискового движка: {e}")
+        search_engine = None
 
     llm = None
     if os.getenv("OPENAI_BASE_URL") or os.getenv("LLM_PROVIDER") == "ollama":
         try:
-            llm = LLMClient()  # всё возьмёт из env
+            print("🔄 Подключение к LLM...")
+            llm = LLMClient(
+                provider=os.getenv("LLM_PROVIDER", "ollama"),
+                model=os.getenv("LLM_MODEL", "qwen2.5:7b"),
+                base_url=os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1"),
+                api_key=os.getenv("OPENAI_API_KEY", "ollama"),
+            )
             health = llm.health_check()
             if health.get("status") == "ok":
-                print(f"✅ Ollama подключена: {health['current_model']}")
-                if not health.get("model_available"):
-                    print(f"⚠️ Модель {health['current_model']} не найдена! "
-                          f"Доступны: {health['available_models']}")
-                    print(f"   Выполните: ollama pull {health['current_model']}")
+                print(f"✅ LLM подключена: {health['current_model']}")
             else:
-                print(f"⚠️ Ollama недоступна: {health.get('error')}")
+                print(f"⚠️ LLM недоступна: {health.get('error')}")
                 llm = None
         except Exception as e:
             print(f"⚠️ Ошибка инициализации LLM: {e}")
             llm = None
-    else:
-        print("ℹ️ LLM не настроена — работает fallback-режим (классический RAG)")
 
     orchestrator = AgentOrchestrator(
         search_engine=search_engine,
         safety_checker=check_query_safety,
-        llm=llm,
+        llm=llm
     )
     print("✅ Оркестратор готов!")
     yield
@@ -68,7 +74,7 @@ app = FastAPI(
     title="Health Lifestyle Assistant",
     version="1.0",
     description="Интеллектуальный помощник по здоровому образу жизни",
-    lifespan=lifespan  # ✅ Используем lifespan вместо on_event
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -83,7 +89,6 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def root():
-    """Главная страница с веб-интерфейсом"""
     try:
         with open("static/index.html", "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
@@ -93,9 +98,9 @@ async def root():
 
 @app.post("/api/search", response_model=APIResponse)
 async def search_endpoint(query: SearchQuery):
-    """Поиск по базе знаний ЗОЖ"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
+
     if search_engine.validator:
         is_valid, error_msg, suggestions = search_engine.validator.validate(query.query)
         if not is_valid and error_msg:
@@ -103,29 +108,26 @@ async def search_endpoint(query: SearchQuery):
                 success=True,
                 results=[],
                 message=error_msg,
-                meta={"suggestions": suggestions} if suggestions else None
+                meta={"suggestions": suggestions} if suggestions else None,
             )
-    safety_warning = check_query_safety(query.query)
 
+    safety_warning = check_query_safety(query.query)
     if safety_warning.is_critical:
         return build_api_response([], safety_warning)
 
     results = search_engine.search(query)
-
     return build_api_response(
         results=results,
         safety_warning=safety_warning if safety_warning.action_recommended != "none" else None,
-        message=f"Найдено {len(results)} рекомендаций"
+        message=f"Найдено {len(results)} рекомендаций",
     )
 
 
 @app.get("/api/card/{card_id}")
 async def get_card(card_id: str):
-    """Получение карточки по ID (для детального просмотра)"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
 
-    # ✅ Метод get_card_by_id() существует в SearchEngine
     card = search_engine.get_card_by_id(card_id)
     if not card:
         raise HTTPException(status_code=404, detail="Card not found")
@@ -133,8 +135,9 @@ async def get_card(card_id: str):
     return {
         "success": True,
         "card": card,
-        "safety_note": format_safety_footer(card) if evaluate_card_safety(card) else None
+        "safety_note": format_safety_footer(card) if evaluate_card_safety(card) else None,
     }
+
 
 DOMAIN_TITLES: dict[str, str] = {
     "mental": "Ментальное здоровье",
@@ -151,7 +154,7 @@ CATEGORY_TITLES: dict[str, str] = {
     "myth": "Мифы",
     "partially_true": "Частично верно",
     "rule": "Правила",
-    "condition": "Расстройтсва",
+    "condition": "Расстройства",
     "habit": "Привычки",
     "self_help": "Самопомощь",
     "technique": "Техники",
@@ -164,13 +167,13 @@ CATEGORY_TITLES: dict[str, str] = {
     "injury": "Травмы",
     "program": "Программы",
     "sports": "Виды спорта",
-    "profiles": "Профили аудитории"
+    "profiles": "Профили аудитории",
 }
 
 
 @app.get("/api/browse/domains")
 async def browse_domains():
-    """Список доменов, доступных в загруженной базе"""
+    """Список доменов"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
 
@@ -183,7 +186,6 @@ async def browse_domains():
         {"id": d, "title": DOMAIN_TITLES.get(d, d), "count": counts[d]}
         for d in sorted(counts.keys())
     ]
-
     return {"success": True, "domains": domains, "total": len(search_engine.cards)}
 
 
@@ -206,11 +208,7 @@ async def browse_categories(domain_id: str):
         raise HTTPException(status_code=404, detail="Domain not found or empty")
 
     categories = [
-        {
-            "id": cat,
-            "title": CATEGORY_TITLES.get(cat, cat),
-            "count": categories_count[cat],
-        }
+        {"id": cat, "title": CATEGORY_TITLES.get(cat, cat), "count": categories_count[cat]}
         for cat in sorted(categories_count.keys())
     ]
     return {"success": True, "domain": domain_id, "categories": categories}
@@ -224,7 +222,6 @@ async def browse_cards(domain_id: str, category_id: str):
 
     domain_id = domain_id.strip().lower()
     category_id = category_id.strip().lower()
-
     cards = []
     for c in search_engine.cards:
         d = getattr(c.domain, "value", c.domain)
@@ -249,23 +246,11 @@ async def browse_cards(domain_id: str, category_id: str):
     return {"success": True, "domain": domain_id, "category": category_id, "cards": cards, "count": len(cards)}
 
 
-@app.post("/api/rag/chat", response_model=APIResponse)
-async def rag_chat_endpoint(query: SearchQuery):
-
-    results = search_engine.search(query, min_score=0.4)
-
-    if not results:
-        return APIResponse(success=True, message="Не удалось найти релевантную информацию.")
-
-    cards = [r.card for r in results]
-    generated_text = generate_answer(query.query, cards)
-
-    return APIResponse(
-        success=True,
-        message=generated_text,
-        data=results,  # Возвращаем карточки для отображения источников на фронтенде
-        disclaimer="Ответ сгенерирован ИИ на основе базы знаний. Не является медицинской рекомендацией."
-    )
+@app.post("/api/agent/chat", response_model=APIResponse)
+async def agent_chat(request: AgentChatRequest):
+    if not orchestrator:
+        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+    return await orchestrator.chat(query=request.query, history=request.history)
 
 
 @app.get("/health")
@@ -274,37 +259,9 @@ async def health_check():
     return {
         "status": "ok",
         "search_engine_ready": search_engine is not None,
-        "cards_loaded": len(search_engine.cards) if search_engine else 0
+        "cards_loaded": len(search_engine.cards) if search_engine else 0,
     }
 
-
-@app.post("/api/agent/chat", response_model=APIResponse)
-async def agent_chat(request: AgentChatRequest):
-    """Агентный чат — основной интеллектуальный интерфейс."""
-    if not orchestrator:
-        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
-
-    # Передаем строку запроса и историю в оркестратор
-    return await orchestrator.chat(
-        query=request.query,
-        history=request.history
-    )
-
-
-# Оставим старый эндпоинт для обратной совместимости
-@app.post("/api/rag/chat", response_model=APIResponse)
-async def rag_chat_endpoint(query: SearchQuery):
-    results = search_engine.search(query, min_score=0.4)
-    if not results:
-        return APIResponse(success=True, message="Не удалось найти релевантную информацию.")
-    cards = [r.card for r in results]
-    generated_text = generate_answer(query.query, cards)
-    return APIResponse(
-        success=True,
-        message=generated_text,
-        data=results,
-        disclaimer="Ответ сгенерирован ИИ на основе базы знаний. Не является медицинской рекомендацией."
-    )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
