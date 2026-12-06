@@ -46,7 +46,6 @@ class LLMResponse:
 
 
 class LLMClient:
-    """OpenAI-совместимый клиент. Работает с Ollama, OpenAI, vLLM, LMStudio."""
 
     def __init__(
         self,

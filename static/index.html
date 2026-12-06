@@ -13,13 +13,11 @@
             <p>Научно обоснованные ответы от ИИ-агента на основе проверенной базы знаний</p>
         </header>
 
-        <!-- Переключатель режимов -->
         <div class="mode-tabs">
             <button id="tabSearch" class="tab-button active" onclick="setMode('search')">💬 Чат с агентом</button>
             <button id="tabBrowse" class="tab-button" onclick="setMode('browse')">🗂️ Обзор базы знаний</button>
         </div>
 
-        <!-- Режим: Чат с агентом -->
         <div id="searchPanel">
             <div class="search-box">
                 <input type="text" id="queryInput" placeholder="Например: Как улучшить сон при стрессе?" autocomplete="off">
@@ -28,7 +26,8 @@
 
             <div id="loader" class="loader">Агент анализирует запрос и ищет информацию...</div>
 
-            <!-- Область ответа агента -->
+            <div id="safetyArea"></div>
+
             <div id="agentAnswerArea" class="agent-answer-area" style="display: none;">
                 <div class="agent-answer-header">
                     <span class="agent-icon">🤖</span>
@@ -36,24 +35,19 @@
                 </div>
                 <div id="agentMessage" class="agent-message"></div>
 
-                <!-- Прозрачность: след рассуждений агента -->
                 <details class="agent-trace">
                     <summary>🔍 Как агент искал этот ответ (нажмите, чтобы раскрыть)</summary>
                     <div id="agentTraceContent" class="trace-content"></div>
                 </details>
             </div>
 
-            <!-- Область источников (карточки) -->
             <div id="sourcesArea" class="sources-area" style="display: none;">
                 <h3>📚 Источники, использованные агентом</h3>
                 <div id="sourcesList"></div>
             </div>
 
-            <!-- Область предупреждений безопасности -->
-            <div id="safetyArea"></div>
         </div>
 
-        <!-- Режим: Обзор базы -->
         <div id="browsePanel" class="browse-panel" style="display: none;">
             <div class="browse-controls">
                 <div class="control">

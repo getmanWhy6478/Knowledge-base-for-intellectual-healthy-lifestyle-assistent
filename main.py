@@ -173,7 +173,6 @@ CATEGORY_TITLES: dict[str, str] = {
 
 @app.get("/api/browse/domains")
 async def browse_domains():
-    """Список доменов"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
 
@@ -191,7 +190,6 @@ async def browse_domains():
 
 @app.get("/api/browse/domains/{domain_id}/categories")
 async def browse_categories(domain_id: str):
-    """Список категорий внутри домена"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
 
@@ -216,7 +214,6 @@ async def browse_categories(domain_id: str):
 
 @app.get("/api/browse/domains/{domain_id}/categories/{category_id}/cards")
 async def browse_cards(domain_id: str, category_id: str):
-    """Список карточек по домену и категории"""
     if not search_engine:
         raise HTTPException(status_code=503, detail="Search engine not initialized")
 
@@ -250,12 +247,16 @@ async def browse_cards(domain_id: str, category_id: str):
 async def agent_chat(request: AgentChatRequest):
     if not orchestrator:
         raise HTTPException(status_code=503, detail="Orchestrator not initialized")
-    return await orchestrator.chat(query=request.query, history=request.history)
+
+    return await orchestrator.chat(
+        query=request.query,
+        history=request.history,
+        user_profile=request.user_profile,
+    )
 
 
 @app.get("/health")
 async def health_check():
-    """Проверка работоспособности API"""
     return {
         "status": "ok",
         "search_engine_ready": search_engine is not None,

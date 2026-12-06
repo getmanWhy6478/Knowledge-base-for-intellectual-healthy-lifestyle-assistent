@@ -103,7 +103,6 @@ def evaluate_card_safety(card: KnowledgeCard) -> bool:
 
 
 def format_safety_footer(card: KnowledgeCard) -> str:
-    """Формирует текст с предупреждениями для карточки"""
     warnings = []
 
     if card.requires_medical_consultation():

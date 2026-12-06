@@ -1,11 +1,3 @@
-"""ReAct-агент: Reasoning + Acting.
-
-Цикл:
-  1. LLM получает историю + список инструментов
-  2. LLM либо отвечает, либо вызывает инструмент(ы)
-  3. Результаты инструментов добавляются в историю
-  4. Повторяем до финального ответа или лимита итераций
-"""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,21 +67,103 @@ class ReActAgent:
         self.tools = tools
         self.max_iterations = max_iterations
 
-    async def run(self, query: str, history: list[dict] | None = None) -> AgentTrace:
+    async def run(self, query: str, history: list[dict] | None = None, initial_context: dict | None = None) -> AgentTrace:
         trace = AgentTrace()
         messages = self._build_initial_messages(query, history)
         tools_schema = self.tools.to_openai_schema()
 
-        for iteration in range(self.max_iterations):
-            response = self.llm.chat(messages, tools=tools_schema)
+        if initial_context:
+            context_parts = []
 
-            # Если LLM вернула финальный ответ
+            if "context" in initial_context:
+                context_parts.append(initial_context["context"])
+
+            if "safety_warning" in initial_context:
+                warning = initial_context["safety_warning"]
+                context_parts.append(
+                    f"🛡️ ПРОВЕРКА БЕЗОПАСНОСТИ:\n"
+                    f"  - Критично: {warning.get('is_critical', False)}\n"
+                    f"  - Рекомендация: {warning.get('action_recommended', 'none')}"
+                )
+
+            if "search_results" in initial_context:
+                results = initial_context["search_results"]
+                context_parts.append(
+                    f"🔎 РЕЗУЛЬТАТЫ ГИБРИДНОГО ПОИСКА ({len(results)} карточек):\n"
+                    f"{_safe_json_dumps(results)[:3000]}"
+                )
+
+            if context_parts:
+                messages.append(LLMMessage(
+                    role="system",
+                    content="\n\n".join(context_parts) +
+                            "\n\nИспользуй эти данные. Для детальной информации вызови get_card по ID."
+                ))
+
+                # Записываем в trace
+                if "safety_warning" in initial_context:
+                    trace.steps.append(AgentStep(
+                        thought="Принудительная проверка безопасности",
+                        tool_name="check_safety",
+                        tool_args={"query": query},
+                        tool_result=initial_context["safety_warning"]
+                    ))
+
+                if "search_results" in initial_context:
+                    trace.steps.append(AgentStep(
+                        thought="Принудительный гибридный поиск",
+                        tool_name="hybrid_search",
+                        tool_args={"query": query, "top_k": 5},
+                        tool_result=initial_context["search_results"]
+                    ))
+
+        # Гарантирует, что модель всегда получит свежие данные из базы знаний
+        print(f"🔎 [ReActAgent] Принудительный поиск для: {query[:50]}...")
+        try:
+            initial_search = self.tools.execute(
+                "semantic_search",
+                {"query": query, "top_k": 5}
+            )
+
+            # Встраиваем результаты поиска в промпт как системное сообщение
+            messages.append(LLMMessage(
+                role="system",
+                content=(
+                    f"🔎 РЕЗУЛЬТАТЫ ПОИСКА ПО ЗАПРОСУ '{query}':\n"
+                    f"{_safe_json_dumps(initial_search)[:4000]}\n\n"
+                    f"ОТВЕЧАЙ ТОЛЬКО НА ОСНОВЕ ЭТИХ ДАННЫХ. "
+                    f"Если нужны детали — вызови get_card по ID. "
+                    f"Если нужны дополнительные темы — вызови semantic_search ещё раз."
+                )
+            ))
+
+            # Записываем в trace как первый шаг
+            trace.steps.append(AgentStep(
+                thought="Принудительный первичный поиск",
+                tool_name="semantic_search",
+                tool_args={"query": query, "top_k": 5},
+                tool_result=initial_search
+            ))
+        except Exception as e:
+            print(f"⚠️ [ReActAgent] Ошибка первичного поиска: {e}")
+        # ==========================================
+
+        for iteration in range(self.max_iterations):
+            print(f"🤖 [ReActAgent] Итерация {iteration + 1}/{self.max_iterations}")
+
+            try:
+                response = self.llm.chat(messages, tools=tools_schema)
+            except Exception as e:
+                print(f"❌ [ReActAgent] Ошибка LLM: {e}")
+                raise
+
+            print(f"🤖 [ReActAgent] content={bool(response.content)}, tool_calls={len(response.tool_calls)}")
+
             if not response.tool_calls:
                 trace.final_answer = response.content or ""
                 trace.sources = self._extract_sources(trace.final_answer)
                 return trace
 
-            # Добавляем ответ ассистента с tool_calls в историю
             messages.append(LLMMessage(
                 role="assistant",
                 content=response.content,
@@ -97,17 +171,17 @@ class ReActAgent:
                     {
                         "id": tc.id,
                         "type": "function",
-                        "function": {"name": tc.name, "arguments": json.dumps(tc.arguments, ensure_ascii=False)},
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.arguments, ensure_ascii=False),
+                        },
                     }
                     for tc in response.tool_calls
                 ],
             ))
 
-            step = AgentStep(
-                thought=response.content,
-            )
+            step = AgentStep(thought=response.content)
 
-            # Выполняем каждый tool call
             for tc in response.tool_calls:
                 step.tool_name = tc.name
                 step.tool_args = tc.arguments
@@ -123,10 +197,7 @@ class ReActAgent:
 
             trace.steps.append(step)
 
-        trace.final_answer = (
-            "⚠️ Превышен лимит итераций агента. "
-            "Попробуйте переформулировать запрос."
-        )
+        trace.final_answer = "⚠️ Превышен лимит итераций агента."
         return trace
 
     def _build_initial_messages(

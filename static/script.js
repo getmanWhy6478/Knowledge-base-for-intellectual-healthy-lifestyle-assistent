@@ -3,7 +3,7 @@ const AGENT_CHAT_ENDPOINT = '/api/agent/chat';
 const BROWSE_DOMAINS_ENDPOINT = '/api/browse/domains';
 const RELEVANCE_THRESHOLD = 0.4;
 
-// === Элементы интерфейса Агента ===
+// Элементы интерфейса Агента
 const searchInput = document.getElementById('queryInput');
 const searchButton = document.getElementById('searchButton');
 const loader = document.getElementById('loader');
@@ -17,7 +17,7 @@ const sourcesArea = document.getElementById('sourcesArea');
 const sourcesList = document.getElementById('sourcesList');
 const safetyArea = document.getElementById('safetyArea');
 
-// === Элементы интерфейса Обзора Базы ===
+//  Элементы интерфейса Обзора Базы 
 const tabSearch = document.getElementById('tabSearch');
 const tabBrowse = document.getElementById('tabBrowse');
 const searchPanel = document.getElementById('searchPanel');
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (searchButton) searchButton.addEventListener('click', () => performAgentChat());
     if (searchInput) {
         searchInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') performAgentChat();
+            if (e.key  'Enter') performAgentChat();
         });
     }
 
@@ -55,28 +55,28 @@ document.addEventListener('DOMContentLoaded', () => {
     console.log('✅ Health Assistant (Agent + Browse) initialized');
 });
 
-// ==========================================
+// 
 // 1. УПРАВЛЕНИЕ РЕЖИМАМИ (ТАБЫ)
-// ==========================================
+// 
 function setMode(mode) {
     if (mode !== 'search' && mode !== 'browse') return;
     currentMode = mode;
 
-    if (tabSearch) tabSearch.classList.toggle('active', mode === 'search');
-    if (tabBrowse) tabBrowse.classList.toggle('active', mode === 'browse');
+    if (tabSearch) tabSearch.classList.toggle('active', mode  'search');
+    if (tabBrowse) tabBrowse.classList.toggle('active', mode  'browse');
 
-    if (searchPanel) searchPanel.style.display = mode === 'search' ? 'block' : 'none';
-    if (browsePanel) browsePanel.style.display = mode === 'browse' ? 'block' : 'none';
+    if (searchPanel) searchPanel.style.display = mode  'search' ? 'block' : 'none';
+    if (browsePanel) browsePanel.style.display = mode  'browse' ? 'block' : 'none';
 
-    if (mode === 'browse') {
+    if (mode  'browse') {
         initBrowseIfNeeded();
     }
 }
 window.setMode = setMode;
 
-// ==========================================
+// 
 // 2. АГЕНТНЫЙ ЧАТ (НОВАЯ ЛОГИКА)
-// ==========================================
+// 
 async function performAgentChat() {
     const query = searchInput ? searchInput.value.trim() : '';
     if (!query || query.length < 2) {
@@ -214,9 +214,9 @@ function clearAgentResults() {
     if (safetyArea) safetyArea.innerHTML = '';
 }
 
-// ==========================================
+// 
 // 3. ОБЗОР БАЗЫ ЗНАНИЙ (ОРИГИНАЛЬНАЯ ЛОГИКА)
-// ==========================================
+// 
 async function initBrowseIfNeeded() {
     if (browseInitialized) return;
     browseInitialized = true;
@@ -339,7 +339,7 @@ async function onCategoryChange() {
 
 function renderCardsList(cards) {
     if (!cardsList) return;
-    if (!cards || cards.length === 0) {
+    if (!cards || cards.length  0) {
         cardsList.innerHTML = `<div class="cards-list-empty">Карточек не найдено.</div>`;
         return;
     }
@@ -359,7 +359,7 @@ async function openCardById(cardId) {
     try {
         showLoader(true);
         document.querySelectorAll('.card-item').forEach(el => {
-            el.classList.toggle('active', el.dataset && el.dataset.cardId === cardId);
+            el.classList.toggle('active', el.dataset && el.dataset.cardId  cardId);
         });
 
         const res = await fetch(`${API_BASE_URL}/api/card/${encodeURIComponent(cardId)}`);
@@ -391,9 +391,9 @@ async function openCardById(cardId) {
 window.openCardById = openCardById;
 
 
-// ==========================================
+// 
 // 4. ПОЛНЫЙ РЕНДЕР КАРТОЧКИ (ОРИГИНАЛЬНЫЙ)
-// ==========================================
+// 
 function createCardHtml(card, score, index) {
     if (!card) return '';
 
@@ -565,15 +565,15 @@ function createCardHtml(card, score, index) {
                     if (!rawDesc) return '';
                     const descNorm = rawDesc.replace(/\r\n/g, '\n');
                     const defNorm = rawDef.replace(/\r\n/g, '\n');
-                    if (defNorm && descNorm === defNorm) return '';
+                    if (defNorm && descNorm  defNorm) return '';
                     if (defNorm && /^определение\s*\n/i.test(descNorm)) {
                         const body = descNorm.replace(/^определение\s*\n/i, '').trim();
-                        if (body === defNorm) return '';
+                        if (body  defNorm) return '';
                     }
                     if (typeVal) {
                         const esc = typeVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         if (new RegExp(`^тип\\s*\\n\\s*${esc}\\s*$`, 'i').test(descNorm)) return '';
-                        if (descNorm === typeVal) return '';
+                        if (descNorm  typeVal) return '';
                     }
                     return `<div class="card-description">${processMarkdown(rawDesc)}</div>`;
                 })()}
@@ -600,9 +600,9 @@ function createCardHtml(card, score, index) {
 }
 
 
-// ==========================================
+// 
 // 5. УТИЛИТЫ И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-// ==========================================
+// 
 function getActionText(action) {
     const actions = {
         'emergency': '🚑 Вызовите скорую помощь: 103 или 112',
@@ -665,9 +665,6 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// ==========================================
-// ПРОДВИНУТЫЙ PARSER MARKDOWN
-// ==========================================
 function processMarkdown(text) {
     if (!text) return '';
     const parts = splitMarkdownBlocks(String(text));
@@ -687,9 +684,32 @@ function processMarkdown(text) {
                 return renderCodeBlock(part);
             case 'text':
             default:
+                // Проверяем, не является ли текст только источником
+                if (isOnlySource(part.text)) {
+                    return renderSourceBlock(part.text);
+                }
                 return `<p>${processMarkdownInline(part.text)}</p>`;
         }
     }).join('\n');
+}
+
+function isOnlySource(text) {
+    // Проверяем, состоит ли текст только из ссылок на источники
+    const cleaned = text.replace(/\[([A-Z]{2,}-[A-Z_]+-\d{3})\]/g, '').trim();
+    return cleaned.length  0 && /\[([A-Z]{2,}-[A-Z_]+-\d{3})\]/.test(text);
+}
+
+function renderSourceBlock(text) {
+    // Извлекаем все ID источников
+    const matches = text.match(/\[([A-Z]{2,}-[A-Z_]+-\d{3})\]/g) || [];
+    if (matches.length  0) return '';
+
+    const sources = matches.map(m => {
+        const id = m.slice(1, -1); // Убираем скобки
+        return `<span class="source-tag">${id}</span>`;
+    }).join(' ');
+
+    return `<div class="sources-block"><strong>Источники:</strong> ${sources}</div>`;
 }
 
 function splitMarkdownBlocks(text) {
@@ -740,6 +760,7 @@ function splitMarkdownBlocks(text) {
     const isQuote = (line) => /^>\s?/.test(line);
     const isHr = (line) => /^\s*([-*_])\s*\1\s*\1[\s\1]*$/.test(line) && line.trim().length >= 3;
     const isCodeFence = (line) => /^```/.test(line);
+    const isSourceOnly = (line) => /^\s*\[([A-Z]{2,}-[A-Z_]+-\d{3})\]\s*$/.test(line);
 
     let inCode = false;
     let codeLang = '';
@@ -763,6 +784,13 @@ function splitMarkdownBlocks(text) {
         }
         if (inCode) {
             codeLines.push(line);
+            continue;
+        }
+
+        // Строка только с источником
+        if (isSourceOnly(line)) {
+            flushAll();
+            buffer.push(line);
             continue;
         }
 
@@ -821,20 +849,29 @@ function splitMarkdownBlocks(text) {
     return parts.length ? parts : [{ type: 'text', text }];
 }
 
-function renderHeading(part) {
-    const level = Math.min(Math.max(part.level, 1), 6);
-    const tag = `h${level}`;
-    return `<${tag} class="md-h${level}">${processMarkdownInline(part.text)}</${tag}>`;
-}
-
 function renderList(part) {
     const tag = part.ordered ? 'ol' : 'ul';
     const items = part.items.map(item => {
         // Убираем маркер списка (-, *, 1.)
         const content = item.replace(/^\s*([-*]|\d+[.)])\s+/, '');
+
+        // Проверяем, не является ли пункт только источником
+        if (isOnlySource(content)) {
+            return null; // Пропускаем источники в списках
+        }
+
         return `<li>${processMarkdownInline(content)}</li>`;
-    }).join('');
-    return `<${tag} class="md-list">${items}</${tag}>`;
+    }).filter(Boolean); // Убираем null
+
+    if (items.length  0) return '';
+
+    return `<${tag} class="md-list">${items.join('')}</${tag}>`;
+}
+
+function renderHeading(part) {
+    const level = Math.min(Math.max(part.level, 1), 6);
+    const tag = `h${level}`;
+    return `<${tag} class="md-h${level}">${processMarkdownInline(part.text)}</${tag}>`;
 }
 
 function renderQuote(part) {
@@ -887,11 +924,11 @@ function processMarkdownInline(text) {
 
 // Горячие клавиши
 document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    if ((e.ctrlKey || e.metaKey) && e.key  'k') {
         e.preventDefault();
         if (searchInput) searchInput.focus();
     }
-    if (e.key === 'Escape') {
+    if (e.key  'Escape') {
         if (searchInput) searchInput.blur();
         clearAgentResults();
     }

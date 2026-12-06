@@ -1,4 +1,3 @@
-"""Инструменты агента — обёртки над существующими компонентами."""
 from __future__ import annotations
 import json
 from dataclasses import dataclass, field
@@ -19,7 +18,6 @@ class Tool:
 
 
 class ToolRegistry:
-    """Реестр инструментов + генерация OpenAI-совместимой схемы."""
 
     def __init__(self):
         self._tools: dict[str, Tool] = {}
@@ -79,7 +77,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
         min_evidence: str | None = None,
         top_k: int = 5,
     ) -> list[dict]:
-        """Семантический поиск по базе знаний ЗОЖ."""
         domain_filter = [Domain(domain)] if domain else None
         category_filter = None
         if category:
@@ -143,7 +140,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
 
     # 2. Получение карточки по ID
     def get_card(card_id: str) -> dict | None:
-        """Получить полную карточку по ID (например, NUT-PROD-012)."""
         card = search_engine.get_card_by_id(card_id)
         if not card:
             return None
@@ -165,7 +161,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
 
     # 3. Связанные карточки
     def get_related_cards(card_id: str) -> list[dict]:
-        """Получить связанные с карточкой документы."""
         card = search_engine.get_card_by_id(card_id)
         if not card:
             return []
@@ -193,7 +188,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
 
     # 4. Проверка безопасности
     def check_safety(query: str) -> dict:
-        """Проверить запрос на наличие опасных симптомов/ситуаций."""
         warning = safety_checker(query)
         return _serialize(warning)
 
@@ -212,7 +206,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
 
     # 5. Валидация запроса
     def validate_query(query: str) -> dict:
-        """Валидировать запрос и получить подсказки."""
         if not search_engine.validator:
             return {"valid": True}
         is_valid, error_msg, suggestions = search_engine.validator.validate(query)
@@ -235,7 +228,6 @@ def build_tools(search_engine, safety_checker) -> ToolRegistry:
 
     # 6. Навигация по доменам/категориям
     def browse_knowledge_base(domain: str | None = None) -> dict:
-        """Обзор структуры базы знаний: домены и категории с количеством карточек."""
         counts: dict[str, dict[str, int]] = {}
         for c in search_engine.cards:
             d = getattr(c.domain, "value", c.domain)

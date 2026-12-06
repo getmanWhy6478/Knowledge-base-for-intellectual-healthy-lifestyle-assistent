@@ -6,8 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class Domain(str, Enum):  # ✅ Наследуемся от str И Enum
-    """Предметные области (Уровень 1 + глобальная)"""
+class Domain(str, Enum):
     NUTRITION = "nutrition"
     SPORT = "sport"
     MENTAL = "mental"
@@ -15,17 +14,14 @@ class Domain(str, Enum):  # ✅ Наследуемся от str И Enum
 
 
 class Category(str, Enum):
-    # Глоссарий и онтология
     GLOSSARY = "glossary"
     ONTOLOGY = "ontology"
     AUDIENCE = "audience"
 
-    # Питание
     PRODUCT = "product"
     NUTRIENT = "nutrient"
     DIET = "diet"
 
-    # Спорт
     ACTIVITY = "activity"
     EXERCISE = "exercise"
     SPORT_TYPE = "sport_type"
@@ -33,13 +29,11 @@ class Category(str, Enum):
     INJURY = "injury"
     SPORTS = "sports"
 
-    # Ментальное здоровье
     TECHNIQUE = "technique"
     CONDITION = "condition"
     HABIT = "habit"
     SELF_HELP = "self_help"
 
-    # Универсальные
     RULE = "rule"
     FACT = "fact"
     MYTH = "myth"
@@ -50,7 +44,6 @@ class Category(str, Enum):
 
 
 class EvidenceLevel(str, Enum):
-    """Уровни доказательности"""
     HIGH = "high"
     MODERATE = "moderate"
     LOW = "low"
@@ -58,7 +51,6 @@ class EvidenceLevel(str, Enum):
 
 
 class DocumentStatus(str, Enum):
-    """Статусы документа"""
     DRAFT = "draft"
     REVIEW = "review"
     APPROVED = "approved"
@@ -192,7 +184,7 @@ class KnowledgeCard(BaseModel):
     sources: list[str] = Field(
         ...,
         description="Список источников (ссылки или библиографические описания)",
-        min_length=1  # ✅ Pydantic v2
+        min_length=1
     )
 
     author: str = Field(..., description="Имя инженера знаний", min_length=2)
@@ -214,7 +206,6 @@ class KnowledgeCard(BaseModel):
     @field_validator('id')
     @classmethod
     def validate_id_format(cls, v: str) -> str:
-        """Проверка формата идентификатора"""
         v_upper = v.upper()
         pattern = r'^(GLB|NUT|SPR|MNT)-[A-Z_]+-\d{3}$'
         if not re.match(pattern, v_upper):
@@ -349,7 +340,24 @@ class APIResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 class AgentChatRequest(BaseModel):
-    """Специальный запрос для агентного чата с поддержкой истории"""
     query: str = Field(..., min_length=2, max_length=500, description="Текст запроса")
     history: list[dict] | None = Field(default=None, description="История диалога (список сообщений)")
     top_k: int = Field(default=5, ge=1, le=20, description="Количество источников для поиска")
+
+class UserProfile(BaseModel):
+    goals: list[str] = Field(default_factory=list, description="Цели пользователя")
+    health_conditions: list[str] = Field(default_factory=list, description="Ограничения здоровья")
+    dietary_restrictions: list[str] = Field(default_factory=list, description="Диетические ограничения")
+    activity_level: Literal["sedentary", "light", "moderate", "active", "very_active"] = Field(
+        default="moderate", description="Уровень активности"
+    )
+    age: int | None = Field(None, description="Возраст")
+    gender: Literal["male", "female", "other"] | None = Field(None, description="Пол")
+    allergies: list[str] = Field(default_factory=list, description="Аллергии")
+
+
+class AgentChatRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500, description="Текст запроса")
+    history: list[dict] | None = Field(default=None, description="История диалога")
+    top_k: int = Field(default=5, ge=1, le=20, description="Количество источников")
+    user_profile: UserProfile | None = Field(default=None, description="Профиль пользователя")
