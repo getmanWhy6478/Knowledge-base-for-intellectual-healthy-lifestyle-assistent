@@ -1,4 +1,4 @@
-import re
+import re 
 from datetime import date
 from enum import Enum
 from typing import Literal
@@ -356,7 +356,7 @@ class UserProfile(BaseModel):
     allergies: list[str] = Field(default_factory=list, description="Аллергии")
 
 
-class AgentChatRequest(BaseModel):
+class AgentChatRequest(BaseModel): #class
     query: str = Field(..., min_length=2, max_length=500, description="Текст запроса")
     history: list[dict] | None = Field(default=None, description="История диалога")
     top_k: int = Field(default=5, ge=1, le=20, description="Количество источников")
